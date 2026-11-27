@@ -1,0 +1,69 @@
+# Linux CI for lime/immortal-barons-mirror, run by the Gitea runner.
+#
+# Gitea reads .gitea/workflows when it exists and then ignores
+# .github/workflows, so this file stands in for upstream's workflows. Those are
+# left untouched. Most of them only make sense on GitHub (release, snapshot,
+# docs deploy, Homebrew, the sysop panel's release build), and the macOS,
+# Windows and FreeBSD legs of upstream's CI have no runner here.
+#
+# This file lives on the ci/gitea branch ONLY, which is the repo's default
+# branch. trunk and every fix branch stay identical to upstream so that a PR
+# carries nothing of ours. A fix branch therefore has no .gitea/, so a push to
+# it triggers nothing: run this workflow by hand (Actions -> Gitea CI -> Run
+# workflow) and give the branch name as `ref`.
+name: Gitea CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to check (empty = the branch you run from)'
+        required: false
+        default: ''
+
+jobs:
+  # ci-base: Ubuntu 24.04 with Node (for actions/checkout), tmux and git. There
+  # is no Go image yet, so the job installs the toolchain go.mod asks for.
+  check:
+    runs-on: ubuntu-latest
+    container:
+      image: gitea-hl.taild204f.ts.net/common/ci-base:20261119
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+
+      - name: Install Go (the version go.mod declares)
+        run: |
+          version="$(awk '/^toolchain /{sub(/^go/,"",$2); print $2; found=1} END{}' go.mod)"
+          [ -n "$version" ] || version="$(awk '/^go /{print $2}' go.mod)"
+          echo "Go $version"
+          curl -fsSL "https://go.dev/dl/go${version}.linux-amd64.tar.gz" | tar -C /usr/local -xz
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+
+      - name: gofmt (must be clean)
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then echo "gofmt needed on:"; echo "$out"; exit 1; fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test ./...
+
+      # An int constant past 2^31 fails here and nowhere else (AGENTS.md).
+      - name: go vet and test (32-bit)
+        env:
+          GOARCH: '386'
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: go test -race
+        run: go test -race ./...
