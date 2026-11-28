@@ -1,0 +1,11 @@
+# Placeholder. Upstream's .github/workflows/snapshot.yml must not run on this Gitea
+# copy. Gitea disables a workflow by filename, and can only find names that
+# exist on the default branch, so this file gives the name something to match.
+# It is disabled in the repo's Actions settings and never runs.
+name: upstream snapshot (disabled)
+on: workflow_dispatch
+jobs:
+  none:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
