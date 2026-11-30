@@ -1,0 +1,35 @@
+# macOS CI for lime/immortal-barons-mirror, on the build Mac (lazy_susan) through
+# common/macos-ci: each run is a throwaway macOS 26 + Xcode 26.5 Tart VM. The VM work is
+# .gitea/macos/ci.sh (base.sh adds Go to the base VM). Issue #3.
+#
+# Like gitea-ci.yml this lives on ci/gitea only, and runs by hand: Actions -> macOS CI ->
+# Run workflow, with the branch as `ref` (push it first). The scripts come from ci/gitea,
+# the source from `ref`, and the result is also posted on that commit as the status
+# `macos / build+test`. When the Mac or its SSD is away, the job waits in the queue
+# (Gitea gives up after 24 h).
+name: macOS CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to check (e.g. trunk or fix/...)'
+        required: true
+        default: 'trunk'
+
+concurrency:
+  group: macos-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-tart
+    timeout-minutes: 60
+    steps:
+      - name: gofmt, vet, build, test and the sysop panel in a Tart VM
+        env:
+          GITEA_TOKEN: ${{ gitea.token }}
+          REF: ${{ inputs.ref }}
+          VM_CPUS: '4'
+          VM_MEMORY: '4096'
+        run: bash ~/macos-ci/bin/tart-ci
