@@ -24,10 +24,16 @@ on:
 jobs:
   # ci-base: Ubuntu 24.04 with Node (for actions/checkout), tmux and git. There
   # is no Go image yet, so the job installs the toolchain go.mod asks for.
+  #
+  # :latest, not a date tag as the ci-images README advises. The registry keeps
+  # only about four weeks of date tags, and this workflow is run by hand every
+  # few weeks with no Renovate to bump a pin, so a date tag broke every run once
+  # it was pruned. The job brings its own Go, so a newer base changes little.
+  # The runner does not force a pull, so it may keep using a cached :latest.
   check:
     runs-on: ubuntu-latest
     container:
-      image: gitea-hl.taild204f.ts.net/common/ci-base:20261219
+      image: gitea-hl.taild204f.ts.net/common/ci-base:latest
     timeout-minutes: 30
     steps:
       - name: Checkout
